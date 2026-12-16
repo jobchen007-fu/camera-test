@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<!-- 連拍測試頁 v1-261216：只在手機上拍照、壓縮、印日期，不上傳任何資料。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: mediastream:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>連拍測試頁</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{background:#f4f5f1;color:#18211c;font:17px/1.6 -apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+button,input,select{font:inherit;font-size:17px;min-height:48px;border-radius:10px}
+button{border:0;padding:10px 18px;background:#235b47;color:#fff;font-weight:600;touch-action:manipulation}
+button.light{background:#fff;color:#235b47;border:1px solid #235b47}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e6a100;outline-offset:2px}
+input[type=text]{width:100%;border:1px solid #9aa59e;background:#fff;color:#18211c;padding:8px 12px}
+.page{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}
+h2{font-size:20px;margin:28px 0 8px}
+p{margin:6px 0 14px}
+.small{font-size:15px;color:#505b54}
+.field{display:block;margin:18px 0}
+.check{display:flex;gap:12px;align-items:center;min-height:48px}
+.check input{width:24px;height:24px;min-height:0}
+.wide{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.error{background:#fff0dc;color:#70380b;padding:12px 14px;border-radius:10px;white-space:pre-wrap}
+
+#camera{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:flash .18s}
+@keyframes flash{from{opacity:.75}to{opacity:0}}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px}
+.bar.top{padding-top:calc(8px + env(safe-area-inset-top));font-size:15px}
+.bar.bottom{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+#siteLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;gap:10px;align-items:center;padding:4px 14px}
+.tools select{flex:1;min-width:0;background:#222;color:#fff;border:1px solid #666;padding:0 10px}
+.tools input{flex:1;min-width:0}
+#shutter{width:78px;height:78px;border-radius:50%;background:#fff;border:5px solid #000;box-shadow:0 0 0 4px #fff;padding:0;flex:none}
+#shutter:active{background:#bbb}
+#last{width:64px;height:64px;border-radius:8px;background:#333;object-fit:cover}
+#done{background:#333;min-width:64px;padding:10px 12px}
+
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin:14px 0}
+.shot{background:#fff;color:#18211c;border:1px solid #cfd6d0;padding:0;overflow:hidden;text-align:left;font-weight:400;border-radius:10px}
+.shot img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#ddd}
+.shot span{display:block;font-size:14px;line-height:1.45;padding:8px 10px}
+#viewer{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column}
+#viewerPane{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+#viewerPane img{display:block;width:100%;height:100%;object-fit:contain}
+#viewerPane.full img{width:auto;height:auto;max-width:none;object-fit:fill}
+@media(orientation:landscape) and (max-height:500px){
+  #camera{flex-direction:row;flex-wrap:nowrap}
+  #camera .bar.top,#camera .tools{position:absolute;z-index:1;left:env(safe-area-inset-left);background:#0008}
+  #camera .bar.top{top:0;padding:6px 12px}#camera .tools{bottom:0}
+  #camera .bar.bottom{flex-direction:column;padding:14px calc(14px + env(safe-area-inset-right)) 14px 14px}
+}
+@media(prefers-reduced-motion:reduce){#flash.on{animation:none}}
+</style>
+</head>
+<body>
+
+<main class="page" id="start">
+  <h1>連拍測試頁</h1>
+  <p>測試 iPhone 網頁連拍順不順、照片夠不夠清楚。</p>
+  <p class="small">照片只留在這個頁面，<b>不會上傳</b>。關閉或重新整理後就會消失。</p>
+  <label class="field">工地名稱（測試用，不會印在照片上）
+    <input type="text" id="site" maxlength="40" value="測試工地" autocomplete="off">
+  </label>
+  <label class="check"><input type="checkbox" id="stamp" checked>照片右下角印上日期</label>
+  <p class="error" id="error" role="alert" hidden></p>
+  <p><button class="wide" id="open">開始拍照</button></p>
+  <p class="small">要拍橫式照片時，請先關掉 iPhone 的「直向鎖定」。</p>
+  <p class="small">版次 v1-261216</p>
+</main>
+
+<section id="camera" hidden aria-label="拍照">
+  <div class="bar top"><span id="siteLabel"></span><span id="info" aria-live="polite"></span></div>
+  <div id="stage"><video id="video" playsinline muted autoplay></video><div id="flash"></div></div>
+  <div class="tools" id="tools">
+    <select id="lens" aria-label="選擇鏡頭" hidden></select>
+    <input type="range" id="zoom" aria-label="縮放" hidden>
+    <button class="light" id="torch" aria-pressed="false" hidden>開燈</button>
+  </div>
+  <div class="bar bottom">
+    <img id="last" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAADMzMwAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==">
+    <button id="shutter" aria-label="拍照"></button>
+    <button id="done">完成</button>
+  </div>
+</section>
+
+<main class="page" id="result" hidden>
+  <h1 id="resultTitle"></h1>
+  <p id="summary"></p>
+  <div class="row"><button id="more">繼續拍</button><button class="light" id="clear">全部清除</button></div>
+  <div class="shots" id="shots"></div>
+  <h2>跟原生相機比較</h2>
+  <p class="small">對著同一個位置，用 iPhone 原生相機再拍一張。這張會用同樣的方式壓縮，可以放大比較清晰度。</p>
+  <label class="field">用原生相機拍一張
+    <input type="file" id="native" accept="image/*" capture="environment">
+  </label>
+  <p class="error" id="resultError" role="alert" hidden></p>
+</main>
+
+<section id="viewer" hidden aria-label="看大圖">
+  <div class="bar top"><span id="viewerInfo"></span><button class="light" id="closeViewer">關閉</button></div>
+  <div id="viewerPane"><img id="large" alt=""></div>
+  <div class="bar bottom"><button class="light" id="actual">看原尺寸</button><button id="share">儲存或分享</button></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LONG_EDGE=1920,QUALITY=.85;
+let stream=null,track=null,opening=false,seq=0,pending=0,current=null,torchOn=false,clearArmed=0;
+let shots=[];
+
+function show(name){for(const id of ['start','camera','result'])$(id).hidden=id!==name;window.scrollTo(0,0)}
+function showError(id,text){$(id).textContent=text;$(id).hidden=!text}
+function pad(n){return String(n).padStart(2,'0')}
+function dateLabel(d){return d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())}
+
+// 與工地相簿 v0.7 相同的日期印字：白字、字級為寬度 2.8%、貼齊右下角。
+function drawDateStamp(ctx,width,height,label){
+  const size=Math.max(10,Math.round(width*.028));
+  ctx.save();ctx.font='400 '+size+'px Arial, sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#ffffff';
+  const m=ctx.measureText(label),right=Number.isFinite(m.actualBoundingBoxRight)?m.actualBoundingBoxRight:m.width;
+  const descent=Number.isFinite(m.actualBoundingBoxDescent)?m.actualBoundingBoxDescent:Math.ceil(size*.2);
+  ctx.fillText(label,Math.max(0,width-1-right),height-1-descent);ctx.restore();
+}
+
+// 畫面在按下快門的當下就擷取，壓縮在背景進行，所以可以馬上拍下一張。
+function process(source,sw,sh,when,kind){
+  const started=performance.now(),ratio=Math.min(1,LONG_EDGE/Math.max(sw,sh));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(sw*ratio);canvas.height=Math.round(sh*ratio);
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return Promise.reject(new Error('手機記憶體不足，請先按完成並清除照片'));
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  if($('stamp').checked)drawDateStamp(ctx,canvas.width,canvas.height,dateLabel(when));
+  const no=++seq,width=canvas.width,height=canvas.height;
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+    canvas.width=canvas.height=1;
+    if(!blob)return reject(new Error('照片壓縮失敗'));
+    const shot={no,kind,when,blob,url:URL.createObjectURL(blob),width,height,sw,sh,ms:Math.round(performance.now()-started)};
+    shots.push(shot);shots.sort((a,b)=>a.no-b.no);resolve(shot);
+  },'image/jpeg',QUALITY));
+}
+
+function stopCamera(){
+  if(stream)stream.getTracks().forEach(t=>{t.onended=null;t.stop()});
+  stream=track=null;torchOn=false;$('video').srcObject=null;
+}
+function cameraMessage(e){
+  if(e.name==='NotAllowedError')return '沒有相機權限。\n請到 iPhone「設定」→「App」→「Safari」→「相機」改成「詢問」或「允許」，再重新整理這個頁面。';
+  if(e.name==='NotFoundError')return '找不到相機。';
+  if(e.name==='NotReadableError')return '相機正被其他 App 使用，請關掉後再試。';
+  return '相機無法開啟：'+(e.message||e.name);
+}
+async function openCamera(deviceId){
+  if(opening)return;
+  opening=true;$('open').disabled=true;$('shutter').disabled=true;showError('error','');
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('請用 Safari 開啟 https 開頭的網址');
+    stopCamera();
+    const video={width:{ideal:3840},height:{ideal:2160}};
+    if(deviceId)video.deviceId={exact:deviceId};else video.facingMode={ideal:'environment'};
+    stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+    track=stream.getVideoTracks()[0];
+    track.onended=()=>{$('info').textContent='相機已中斷，請按完成後繼續拍';$('shutter').disabled=true};
+    $('siteLabel').textContent=$('site').value.trim()||'未命名工地';
+    show('camera');
+    const v=$('video');v.srcObject=stream;await v.play();
+    await setupTools();updateInfo();$('shutter').disabled=false;
+  }catch(e){
+    stopCamera();
+    if(shots.length){renderResult();showError('resultError',cameraMessage(e))}
+    else{show('start');showError('error',cameraMessage(e))}
+  }finally{opening=false;$('open').disabled=false}
+}
+async function setupTools(){
+  const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  const back=all.filter(d=>!/front|前|user/i.test(d.label)),list=back.length?back:all;
+  const id=track.getSettings().deviceId;
+  $('lens').replaceChildren(...list.map((d,i)=>new Option(d.label||'鏡頭 '+(i+1),d.deviceId,false,d.deviceId===id)));
+  $('lens').hidden=list.length<2;
+  const caps=track.getCapabilities?track.getCapabilities():{},z=$('zoom');
+  z.hidden=!(caps.zoom&&caps.zoom.max>caps.zoom.min);
+  if(!z.hidden){z.min=caps.zoom.min;z.max=Math.min(caps.zoom.max,10);z.step=caps.zoom.step||.1;z.value=track.getSettings().zoom||1}
+  $('torch').hidden=!caps.torch;$('torch').textContent='開燈';$('torch').setAttribute('aria-pressed','false');
+}
+function updateInfo(){
+  const v=$('video'),n=shots.filter(s=>s.kind==='web').length+pending;
+  $('info').textContent='已拍 '+n+' 張　'+v.videoWidth+'×'+v.videoHeight;
+}
+
+$('open').onclick=()=>openCamera();
+$('more').onclick=()=>openCamera();
+$('lens').onchange=e=>openCamera(e.target.value);
+$('zoom').oninput=e=>{if(track)track.applyConstraints({advanced:[{zoom:+e.target.value}]}).catch(()=>{})};
+$('torch').onclick=async()=>{
+  try{await track.applyConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;$('torch').textContent=torchOn?'關燈':'開燈';$('torch').setAttribute('aria-pressed',String(torchOn))}
+  catch(e){$('info').textContent='這個鏡頭不能開燈'}
+};
+$('video').onresize=()=>{if(track)updateInfo()};
+
+$('shutter').onclick=()=>{
+  const v=$('video');if(!track||track.readyState!=='live'||!v.videoWidth)return;
+  const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');
+  const job=process(v,v.videoWidth,v.videoHeight,new Date(),'web');
+  pending++;updateInfo();
+  job.then(s=>{$('last').src=s.url;pending--;updateInfo()},e=>{pending--;updateInfo();$('info').textContent=e.message})
+     .then(()=>{if(!$('result').hidden)renderResult()});
+};
+$('done').onclick=()=>{stopCamera();if(shots.length||pending)renderResult();else show('start')};
+
+function renderResult(){
+  if($('result').hidden)show('result');
+  showError('resultError','');
+  const web=shots.filter(s=>s.kind==='web'),total=shots.reduce((n,s)=>n+s.blob.size,0);
+  $('resultTitle').textContent='連拍 '+web.length+' 張'+(pending?'，還有 '+pending+' 張處理中':'');
+  const avg=shots.length?Math.round(shots.reduce((n,s)=>n+s.ms,0)/shots.length):0;
+  $('summary').textContent=shots.length?'合計 '+(total/1048576).toFixed(1)+' MB，平均每張壓縮 '+(avg/1000).toFixed(2)+' 秒。點照片可放大檢查。':'目前沒有照片。';
+  $('shots').replaceChildren(...shots.map(s=>{
+    const b=document.createElement('button'),img=document.createElement('img'),t=document.createElement('span');
+    b.className='shot';img.src=s.url;img.alt='第 '+s.no+' 張';
+    t.textContent=(s.kind==='web'?'網頁連拍':'原生相機')+'\n相機 '+s.sw+'×'+s.sh+'\n存檔 '+s.width+'×'+s.height+'，'+Math.round(s.blob.size/1024)+' KB';
+    t.style.whiteSpace='pre-line';b.append(img,t);b.onclick=()=>openViewer(s);return b;
+  }));
+}
+$('clear').onclick=()=>{
+  const b=$('clear');
+  if(Date.now()-clearArmed>4000){clearArmed=Date.now();b.textContent='再按一次確認清除';setTimeout(()=>{b.textContent='全部清除'},4000);return}
+  clearArmed=0;b.textContent='全部清除';shots.forEach(s=>URL.revokeObjectURL(s.url));shots=[];show('start');
+};
+$('native').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  try{img.src=url;await img.decode();await process(img,img.naturalWidth,img.naturalHeight,new Date(),'native');renderResult()}
+  catch(err){showError('resultError','這張照片無法讀取：'+(err.message||err.name))}
+  finally{URL.revokeObjectURL(url);e.target.value=''}
+};
+
+function openViewer(s){
+  current=s;$('viewerPane').classList.remove('full');$('actual').textContent='看原尺寸';
+  $('large').src=s.url;$('large').alt='第 '+s.no+' 張大圖';
+  $('viewerInfo').textContent='第 '+s.no+' 張（'+(s.kind==='web'?'網頁連拍':'原生相機')+'）';
+  const f=fileOf(s);$('share').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));
+  $('viewer').hidden=false;
+}
+function fileOf(s){const d=s.when;return new File([s.blob],'test-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(s.no)+'-'+s.kind+'.jpg',{type:'image/jpeg'})}
+$('closeViewer').onclick=()=>{$('viewer').hidden=true;current=null};
+$('actual').onclick=()=>{const p=$('viewerPane'),full=p.classList.toggle('full');$('actual').textContent=full?'縮回整張':'看原尺寸';if(full){p.scrollLeft=(p.scrollWidth-p.clientWidth)/2;p.scrollTop=(p.scrollHeight-p.clientHeight)/2}};
+$('share').onclick=()=>{navigator.share({files:[fileOf(current)]}).catch(e=>{if(e.name!=='AbortError')$('viewerInfo').textContent='無法分享：'+e.message})};
+
+// 切到別的 App 再回來時，iOS 可能已停掉相機，自動重開。
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||$('camera').hidden)return;
+  if(!track||track.readyState!=='live')openCamera();else $('video').play().catch(()=>{});
+});
+window.addEventListener('beforeunload',e=>{if(shots.length){e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body>
+</html>
